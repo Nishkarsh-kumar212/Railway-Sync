@@ -20,6 +20,9 @@
     <div class="row-gap">
       <span class="badge badge-neutral">{{ class_row.class_code }} · {{ class_row.class_name }}</span>
       <span class="badge badge-{{ avail.badge_type }}">{{ avail.status_label }}</span>
+      {% if preferred_coach and preferred_seat %}
+        <span class="badge badge-confirmed">Selected Seat: {{ preferred_coach }}-{{ preferred_seat }}</span>
+      {% endif %}
     </div>
   </div>
 
@@ -47,6 +50,10 @@
 
     {% for i in range(1, pax_count + 1) %}
       <div class="pax-row">
+        {% if i == 1 and preferred_coach and preferred_seat %}
+          <input type="hidden" name="pax_coach_1" value="{{ preferred_coach }}" />
+          <input type="hidden" name="pax_seat_1" value="{{ preferred_seat }}" />
+        {% endif %}
         <div class="field">
           <label>Passenger {{ i }} Full Name</label>
           <input type="text" name="pax_name_{{ i }}" value="{% if i == 1 %}{{ user.full_name }}{% endif %}" placeholder="Full Name" required minlength="2" />

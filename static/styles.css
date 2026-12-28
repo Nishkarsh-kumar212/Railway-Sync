@@ -223,6 +223,26 @@ code, .mono { font-family: var(--font-mono); }
 .timeline-item { position: relative; padding: 8px 0 14px; display: flex; justify-content: space-between; gap: 12px; }
 .timeline-item::before { content: ""; position: absolute; left: -21px; top: 12px; width: 10px; height: 10px; border-radius: 50%; background: var(--primary); border: 2px solid #fff; box-shadow: 0 0 0 2px var(--primary); }
 
+/* COACH SEAT MAP */
+.seat-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; align-items: center; }
+.legend-dot { width: 14px; height: 14px; border-radius: 4px; display: inline-block; margin-right: 5px; vertical-align: middle; }
+.legend-dot.avail { background: var(--emerald-soft); border: 1.5px solid var(--emerald); }
+.legend-dot.booked { background: var(--red-soft); border: 1.5px solid #fca5a5; }
+.coach-shell { background: #f8fafc; border: 2px solid var(--border-strong); border-radius: 16px; padding: 20px; }
+.seat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
+.seat-box {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 10px 6px; border-radius: 10px; text-decoration: none;
+  font-family: var(--font-mono); transition: transform 0.12s, box-shadow 0.12s;
+}
+.seat-box.avail { background: var(--emerald-soft); border: 1.5px solid #34d399; color: #065f46; }
+.seat-box.avail:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(5,150,105,0.2); background: #d1fae5; }
+.seat-box.booked { background: var(--red-soft); border: 1.5px solid #fca5a5; color: #991b1b; opacity: 0.7; cursor: not-allowed; }
+.seat-num { font-size: 16px; font-weight: 800; }
+.seat-type { font-size: 11px; font-weight: 700; opacity: 0.85; }
+.qr-box { background: #fff; border: 1px solid var(--border-strong); border-radius: 10px; padding: 8px; display: inline-flex; flex-direction: column; align-items: center; gap: 4px; }
+.qr-box img { width: 108px; height: 108px; display: block; }
+
 /* FOOTER */
 .footer { background: #fff; border-top: 1px solid var(--border); padding: 18px 0; font-size: 13px; }
 .footer-inner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }

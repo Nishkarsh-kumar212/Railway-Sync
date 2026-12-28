@@ -268,6 +268,61 @@ def get_availability_calendar(
     }
 
 
+def get_coach_seat_map(
+    cur,
+    train_id: int,
+    from_code: str,
+    to_code: str,
+    journey_date_str: str,
+    class_code: str,
+    selected_coach: Optional[str] = None,
+) -> dict[str, Any]:
+    cur.execute(queries.GET_TRAIN_BY_ID, (train_id,))
+    train = cur.fetchone()
+    if not train:
+        raise LookupError("Train not found.")
+    seg = get_segment_stops(cur, train_id, from_code, to_code)
+    if not seg:
+        raise ValueError("Invalid station pair for this train.")
+    from_stop, to_stop = seg
+    cur.execute(queries.GET_TRAIN_CLASS_BY_CODE, (train_id, class_code))
+    class_row = cur.fetchone()
+    if not class_row:
+        raise LookupError("Travel class not found on this train.")
+
+    jdate = logic.parse_date(journey_date_str)
+    occ = logic.get_segment_occupancy(cur, train_id, jdate, class_row["class_code"], int(from_stop["stop_order"]), int(to_stop["stop_order"]))
+    pool = logic.build_seat_pool(class_row)
+
+    coaches: dict[str, list[dict[str, Any]]] = {}
+    for seat in pool:
+        key = f"{seat['coach']}-{seat['seat_number']}"
+        entry = {
+            **seat,
+            "is_booked": key in occ["occupied_seats"],
+        }
+        coaches.setdefault(seat["coach"], []).append(entry)
+
+    coach_names = list(coaches.keys())
+    active_coach = selected_coach if selected_coach in coaches else (coach_names[0] if coach_names else "")
+    seats_in_coach = coaches.get(active_coach, [])
+    dist = max(1, int(to_stop["distance_km"]) - int(from_stop["distance_km"]))
+
+    return {
+        "train": train,
+        "from_stop": from_stop,
+        "to_stop": to_stop,
+        "journey_date": jdate.isoformat(),
+        "class_row": class_row,
+        "fare": logic.calculate_fare(class_row, dist),
+        "coaches": coach_names,
+        "active_coach": active_coach,
+        "seats": seats_in_coach,
+        "available_in_coach": sum(1 for s in seats_in_coach if not s["is_booked"]),
+        "total_in_coach": len(seats_in_coach),
+    }
+
+
 def create_booking_tx(
     cur,
     user: dict[str, Any],
@@ -341,8 +396,10 @@ def create_booking_tx(
 
     for p in passengers:
         pref = str(p.get("berth_preference") or "No Preference")
+        exact_coach = p.get("preferred_coach") or None
+        exact_seat = p.get("preferred_seat") or None
         if len(occ["occupied_seats"]) < int(class_row["total_seats"]):
-            seat = logic.assign_berth_from_pool(seat_pool, occ["occupied_seats"], pref)
+            seat = logic.assign_berth_from_pool(seat_pool, occ["occupied_seats"], pref, exact_coach, exact_seat)
             status, coach, seat_num, btype, qnum = "CONFIRMED", seat["coach"], seat["seat_number"], seat["berth_type"], None
         elif rac_used < int(class_row["rac_limit"]):
             rac_used += 1

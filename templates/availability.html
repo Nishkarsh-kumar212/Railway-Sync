@@ -41,6 +41,7 @@
               <div class="muted small">Base {{ c.fare.base_fare|inr }} + GST</div>
               {% if day_item.runs_on_date and c.bookable_count > 0 %}
                 <a class="btn btn-xs btn-primary" href="/book?train_id={{ data.train.id }}&from={{ from_code }}&to={{ to_code }}&date={{ day_item.date }}&class_code={{ c.class_code }}">Book Now</a>
+                <a class="btn btn-xs btn-outline" href="/seatmap/{{ data.train.id }}?from={{ from_code }}&to={{ to_code }}&date={{ day_item.date }}&class_code={{ c.class_code }}">Seat Map</a>
               {% else %}
                 <span class="btn btn-xs btn-outline" style="opacity:0.5">Unavailable</span>
               {% endif %}

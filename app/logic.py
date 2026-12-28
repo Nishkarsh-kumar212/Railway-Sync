@@ -126,11 +126,38 @@ def build_seat_pool(class_row: dict[str, Any]) -> list[dict[str, str]]:
     return pool
 
 
+def get_chart_status(departure_datetime: datetime | str, now_dt: Optional[datetime] = None) -> dict[str, Any]:
+    now_dt = now_dt or datetime.now()
+    if isinstance(departure_datetime, str):
+        departure_datetime = datetime.fromisoformat(departure_datetime)
+    diff_sec = (departure_datetime - now_dt).total_seconds()
+    hours_left = round(diff_sec / 3600.0, 2)
+    if diff_sec <= 0:
+        return {"code": "DEPARTED", "label": "Train Departed", "badge": "wl", "countdown": "Departed", "hours_left": hours_left}
+    total_mins = int(diff_sec // 60)
+    days, rem = divmod(total_mins, 1440)
+    hrs, mins = divmod(rem, 60)
+    countdown = f"{days}d {hrs}h left" if days > 0 else f"{hrs}h {mins}m left"
+    if hours_left <= 4:
+        return {"code": "PREPARED", "label": "Chart Prepared", "badge": "rac", "countdown": countdown, "hours_left": hours_left}
+    return {"code": "PENDING", "label": "Chart Not Prepared", "badge": "confirmed", "countdown": countdown, "hours_left": hours_left}
+
+
 def assign_berth_from_pool(
     seat_pool: list[dict[str, str]],
     occupied_seats: set[str],
     berth_preference: str,
+    exact_coach: Optional[str] = None,
+    exact_seat: Optional[str] = None,
 ) -> Optional[dict[str, str]]:
+    if exact_coach and exact_seat:
+        target_key = f"{exact_coach}-{exact_seat}"
+        if target_key not in occupied_seats:
+            for seat in seat_pool:
+                if seat["coach"] == exact_coach and seat["seat_number"] == str(exact_seat):
+                    occupied_seats.add(target_key)
+                    return seat
+
     pref_map = {
         "Lower": "LB",
         "Middle": "MB",

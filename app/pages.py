@@ -7,10 +7,10 @@ from typing import Optional
 from urllib.parse import quote_plus
 
 from fastapi import APIRouter, Form, Query, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from app import auth, config, db, logic, queries, services
+from app import auth, config, db, external, logic, notifications, queries, services, ticket_media
 
 router = APIRouter(include_in_schema=False)
 templates = Jinja2Templates(directory=str(config.TEMPLATES_DIR))
@@ -150,6 +150,30 @@ def page_availability(
         return _redirect("/", err=str(exc))
 
 
+# ---------------- COACH SEAT MAP ----------------
+@router.get("/seatmap/{train_id}", response_class=HTMLResponse)
+def page_seatmap(
+    request: Request,
+    train_id: int,
+    from_code: str = Query(alias="from"),
+    to_code: str = Query(alias="to"),
+    journey_date: str = Query(alias="date"),
+    class_code: str = Query(alias="class_code"),
+    coach: Optional[str] = Query(default=None),
+):
+    try:
+        with db.get_cursor() as cur:
+            user = auth.get_current_user(cur, request)
+            smap = services.get_coach_seat_map(cur, train_id, from_code.upper(), to_code.upper(), journey_date, class_code.upper(), coach)
+            return templates.TemplateResponse(
+                request=request,
+                name="seatmap.html",
+                context=_ctx(request, user, "search", smap=smap, from_code=from_code.upper(), to_code=to_code.upper(), journey_date=journey_date),
+            )
+    except Exception as exc:
+        return _redirect("/", err=str(exc))
+
+
 # ---------------- AUTH PAGES ----------------
 @router.get("/login", response_class=HTMLResponse)
 def page_login(request: Request, next_url: str = Query(default="/", alias="next")):
@@ -231,6 +255,8 @@ def page_book(
     journey_date: str = Query(alias="date"),
     class_code: str = Query(alias="class_code"),
     pax_count: int = Query(default=1, ge=1, le=6),
+    preferred_coach: str = Query(default=""),
+    preferred_seat: str = Query(default=""),
 ):
     with db.get_cursor() as cur:
         user = auth.get_current_user(cur, request)
@@ -262,6 +288,8 @@ def page_book(
                 class_row=class_row, fare=fare, avail=avail,
                 journey_date=journey_date, pax_count=pax_count,
                 grand_total=fare["total_per_passenger"] * pax_count,
+                preferred_coach=preferred_coach,
+                preferred_seat=preferred_seat,
             ),
         )
 
@@ -288,6 +316,8 @@ async def post_book(request: Request):
             "age": int(form.get(f"pax_age_{i}", 25)),
             "gender": str(form.get(f"pax_gender_{i}", "Male")),
             "berth_preference": str(form.get(f"pax_berth_{i}", "No Preference")),
+            "preferred_coach": str(form.get(f"pax_coach_{i}", "")) or None,
+            "preferred_seat": str(form.get(f"pax_seat_{i}", "")) or None,
         })
 
     with db.get_cursor(commit=True) as cur:
@@ -299,7 +329,9 @@ async def post_book(request: Request):
                 cur, user, train_id, from_code, to_code, journey_date,
                 class_code, contact_email or user["email"], contact_phone or user["phone"], passengers,
             )
-            return _redirect(f"/pnr?pnr={booking['pnr']}", ok=f"Ticket confirmed! Your 10-digit PNR is {booking['pnr']}.")
+            sent = notifications.send_booking_confirmation(booking)
+            note = " E-ticket sent to your email." if sent else ""
+            return _redirect(f"/pnr?pnr={booking['pnr']}", ok=f"Ticket confirmed! Your 10-digit PNR is {booking['pnr']}.{note}")
         except Exception as exc:
             return _redirect(
                 f"/book?train_id={train_id}&from={from_code}&to={to_code}&date={journey_date}&class_code={class_code}&pax_count={pax_count}",
@@ -314,6 +346,8 @@ def page_pnr(request: Request, pnr: str = Query(default="")):
         with db.get_cursor() as cur:
             user = auth.get_current_user(cur, request)
             booking = None
+            chart_info = None
+            live_pnr = None
             pnr_err = None
             clean = pnr.strip()
             if clean:
@@ -324,11 +358,57 @@ def page_pnr(request: Request, pnr: str = Query(default="")):
                     row = cur.fetchone()
                     if row:
                         booking = services.get_full_booking(cur, row)
+                        chart_info = logic.get_chart_status(booking["departure_datetime"])
+                    elif len(clean) == 10 and external.is_live_api_configured():
+                        res = external.fetch_live_pnr(clean)
+                        if res and res.get("source") == "live_irctc":
+                            live_pnr = res
+                        else:
+                            pnr_err = (res or {}).get("message") or (res or {}).get("error") or f"No reservation found for PNR {clean}."
                     else:
-                        pnr_err = f"No reservation found for PNR {clean}."
-            return templates.TemplateResponse(request=request, name="pnr.html", context=_ctx(request, user, "pnr", pnr_query=clean, booking=booking, pnr_err=pnr_err))
+                        pnr_err = f"No RailSync reservation found for PNR {clean}."
+            return templates.TemplateResponse(
+                request=request,
+                name="pnr.html",
+                context=_ctx(
+                    request, user, "pnr",
+                    pnr_query=clean,
+                    booking=booking,
+                    chart_info=chart_info,
+                    live_pnr=live_pnr,
+                    live_api_enabled=external.is_live_api_configured(),
+                    pnr_err=pnr_err,
+                ),
+            )
     except Exception as exc:
         return _db_unavailable_page(request, exc)
+
+
+@router.get("/pnr/{pnr}/qr.svg")
+def page_pnr_qr(pnr: str):
+    with db.get_cursor() as cur:
+        cur.execute(queries.GET_BOOKING_BY_PNR, (pnr,))
+        row = cur.fetchone()
+        if not row:
+            return Response(status_code=404)
+        svg = ticket_media.generate_qr_svg(services.get_full_booking(cur, row))
+    return Response(content=svg, media_type="image/svg+xml")
+
+
+@router.get("/pnr/{pnr}/pdf")
+def page_pnr_pdf(pnr: str):
+    with db.get_cursor() as cur:
+        cur.execute(queries.GET_BOOKING_BY_PNR, (pnr,))
+        row = cur.fetchone()
+        if not row:
+            return _redirect("/pnr", err=f"PNR {pnr} not found.")
+        hydrated = services.get_full_booking(cur, row)
+        pdf_bytes = ticket_media.generate_ticket_pdf(hydrated, logic.get_chart_status(hydrated["departure_datetime"]))
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="RailSync-ERS-{pnr}.pdf"'},
+    )
 
 
 # ---------------- MY BOOKINGS & CANCELLATION ----------------
@@ -388,6 +468,7 @@ async def post_cancel(request: Request, pnr: str):
             return _redirect("/login", err="Please sign in first.")
         try:
             res = services.cancel_booking_tx(cur, user, pnr, pax_ids, reason)
+            notifications.send_cancellation_receipt(res["booking"], res["total_refund"], res["total_deduction"])
             extra = f" ({res['promoted_count']} RAC/WL passenger(s) auto-promoted!)" if res["promoted_count"] > 0 else ""
             return _redirect(f"/pnr?pnr={pnr}", ok=f"Cancelled! Automatic refund of ₹{res['total_refund']:.2f} processed.{extra}")
         except Exception as exc:

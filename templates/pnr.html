@@ -24,18 +24,65 @@
 
   {% if pnr_err %}
     <div class="alert alert-err">{{ pnr_err }}</div>
+    {% if not live_api_enabled %}
+      <div class="alert alert-info">
+        Tip: To check real Indian Railways PNRs from outside RailSync, add <code>LIVE_RAIL_API_KEY</code> (RapidAPI IRCTC key) to your <code>.env</code> file or Vercel Environment Variables.
+      </div>
+    {% endif %}
+  {% endif %}
+
+  {% if live_pnr %}
+    <div class="ticket-card mt-20">
+      <div class="ticket-banner">
+        <div>
+          <div class="ticket-pnr-label">LIVE INDIAN RAILWAYS PNR</div>
+          <div class="ticket-pnr-num">{{ live_pnr.pnr }}</div>
+        </div>
+        <div class="text-right">
+          <span class="badge badge-confirmed">{{ 'CHART PREPARED' if live_pnr.chart_prepared else 'CHART NOT PREPARED' }}</span>
+          <div class="small mt-8" style="color:#dbeafe">{{ live_pnr.train_number }} · {{ live_pnr.train_name }}</div>
+        </div>
+      </div>
+      <div class="ticket-body">
+        <div class="ticket-route-box mb-16">
+          <div><div class="muted small">FROM</div><strong>{{ live_pnr.from_station }}</strong><div class="small muted">{{ live_pnr.date_of_journey }} · {{ live_pnr.departure_time }}</div></div>
+          <div class="text-center small mono">{{ live_pnr.duration }} · {{ live_pnr.class_code }}</div>
+          <div class="text-right"><div class="muted small">TO</div><strong>{{ live_pnr.to_station }}</strong><div class="small muted">{{ live_pnr.arrival_time }}</div></div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>#</th><th>Booking Status</th><th>Current Status</th><th>Coach / Berth</th></tr></thead>
+            <tbody>
+              {% for lp in live_pnr.passengers %}
+                <tr>
+                  <td>{{ lp.number }}</td>
+                  <td class="mono">{{ lp.booking_status }}</td>
+                  <td class="mono"><strong>{{ lp.current_status }}</strong></td>
+                  <td class="mono">{{ lp.coach }} {{ lp.berth }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
   {% endif %}
 
   {% if booking %}
     <div class="ticket-card mt-20">
       <div class="ticket-banner">
         <div>
-          <div class="ticket-pnr-label">PNR Number</div>
+          <div class="ticket-pnr-label">PNR Number · RailSync Verified ERS</div>
           <div class="ticket-pnr-num">{{ booking.pnr }}</div>
         </div>
         <div class="text-right">
-          <span class="badge badge-{{ booking.status|lower }}" style="font-size:12.5px; padding:5px 12px">{{ booking.status }}</span>
-          <div class="small mt-8" style="color:#dbeafe">{{ booking.train.train_number }} · {{ booking.train.name }}</div>
+          <div class="row-gap" style="justify-content:flex-end">
+            <span class="badge badge-{{ booking.status|lower }}" style="font-size:12.5px; padding:5px 12px">{{ booking.status }}</span>
+            {% if chart_info %}
+              <span class="badge badge-{{ chart_info.badge }}">{{ chart_info.label }}</span>
+            {% endif %}
+          </div>
+          <div class="small mt-8" style="color:#dbeafe">{{ booking.train.train_number }} · {{ booking.train.name }}{% if chart_info %} · {{ chart_info.countdown }}{% endif %}</div>
         </div>
       </div>
 
@@ -79,11 +126,16 @@
           </table>
         </div>
 
-        <div class="fare-strip mt-20">
+        <div class="fare-strip mt-20" style="align-items:center">
           <div><div class="label">Total Fare Paid</div><div class="val">{{ booking.total_fare|inr }}</div></div>
           <div><div class="label">Refunded Amount</div><div class="val" style="color:var(--emerald)">{{ booking.refunded_amount|inr }}</div></div>
           <div><div class="label">Payment Ref</div><div class="val" style="font-size:13px">{{ booking.payment_ref }}</div></div>
-          <div><div class="label">Class</div><div class="val" style="font-size:15px">{{ booking.class_code }} ({{ booking.class_name }})</div></div>
+          <div class="text-right">
+            <div class="qr-box">
+              <img src="/pnr/{{ booking.pnr }}/qr.svg" alt="QR Code for PNR {{ booking.pnr }}" />
+              <span class="muted" style="font-size:10px; font-weight:700">SCAN TO VERIFY</span>
+            </div>
+          </div>
         </div>
 
         {% if booking.refunds %}
@@ -109,6 +161,7 @@
         <div class="row-between mt-20 no-print">
           <div class="muted small">Contact: {{ booking.contact_email }} · {{ booking.contact_phone }}</div>
           <div class="row-gap">
+            <a class="btn btn-sm btn-primary" href="/pnr/{{ booking.pnr }}/pdf">Download PDF E-Ticket</a>
             <a class="btn btn-sm btn-outline" href="/bookings">My Bookings</a>
             {% if booking.status != 'CANCELLED' and user and (user.id == booking.user_id or user.role == 'admin') %}
               <a class="btn btn-sm btn-danger-outline" href="/bookings/{{ booking.pnr }}/cancel">Cancel / Refund</a>

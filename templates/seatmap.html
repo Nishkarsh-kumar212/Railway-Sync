@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Coach Seat Map — {{ smap.train.train_number }} {{ smap.active_coach }} | RailSync{% endblock %}
+{% block content %}
+<div class="container page-pad" style="max-width:960px">
+  <div class="row-between mb-16">
+    <div>
+      <a href="/availability/{{ smap.train.id }}?from={{ from_code }}&to={{ to_code }}&date={{ journey_date }}&class_code={{ smap.class_row.class_code }}" class="muted small" style="text-decoration:none">← Back to availability calendar</a>
+      <h1 style="margin:6px 0 4px">Coach Seat Map — {{ smap.train.train_number }} {{ smap.train.name }}</h1>
+      <p class="muted">{{ smap.from_stop.station_name }} ({{ from_code }}) → {{ smap.to_stop.station_name }} ({{ to_code }}) · {{ journey_date }} · <strong>{{ smap.class_row.class_code }}</strong> ({{ smap.fare.total_per_passenger|inr }})</p>
+    </div>
+    <div class="badge badge-confirmed">{{ smap.available_in_coach }} / {{ smap.total_in_coach }} Free in {{ smap.active_coach }}</div>
+  </div>
+
+  <div class="tabs-bar mb-16">
+    {% for c in smap.coaches %}
+      <a href="/seatmap/{{ smap.train.id }}?from={{ from_code }}&to={{ to_code }}&date={{ journey_date }}&class_code={{ smap.class_row.class_code }}&coach={{ c }}"
+         class="tab-pill {% if c == smap.active_coach %}active{% endif %}">Coach {{ c }}</a>
+    {% endfor %}
+  </div>
+
+  <div class="card">
+    <div class="row-between mb-16">
+      <h3 class="card-title">Click any green berth in Coach {{ smap.active_coach }} to book it directly</h3>
+      <div class="seat-legend">
+        <span><span class="legend-dot avail"></span>Available</span>
+        <span><span class="legend-dot booked"></span>Booked</span>
+      </div>
+    </div>
+
+    <div class="coach-shell">
+      <div class="muted small mb-12 mono"><strong>LB</strong> Lower · <strong>MB</strong> Middle · <strong>UB</strong> Upper · <strong>SL</strong> Side Lower · <strong>SU</strong> Side Upper · <strong>WS</strong> Window · <strong>MS</strong> Middle · <strong>AS</strong> Aisle</div>
+      <div class="seat-grid">
+        {% for s in smap.seats %}
+          {% if s.is_booked %}
+            <div class="seat-box booked" title="Already booked on an overlapping segment">
+              <span class="seat-num">{{ s.seat_number }}</span>
+              <span class="seat-type">{{ s.berth_type }} · FULL</span>
+            </div>
+          {% else %}
+            <a class="seat-box avail"
+               href="/book?train_id={{ smap.train.id }}&from={{ from_code }}&to={{ to_code }}&date={{ journey_date }}&class_code={{ smap.class_row.class_code }}&preferred_coach={{ s.coach }}&preferred_seat={{ s.seat_number }}"
+               title="Book {{ s.coach }}-{{ s.seat_number }} ({{ s.berth_type }})">
+              <span class="seat-num">{{ s.seat_number }}</span>
+              <span class="seat-type">{{ s.berth_type }}</span>
+            </a>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -93,6 +93,18 @@ def test_derive_booking_status():
     assert logic.derive_booking_status(["WAITLIST"]) == "WAITLIST"
 
 
+def test_chart_status_and_exact_seat_pick():
+    now = datetime(2026, 12, 29, 10, 0, 0)
+    assert logic.get_chart_status(now + timedelta(hours=10), now)["code"] == "PENDING"
+    assert logic.get_chart_status(now + timedelta(hours=2), now)["code"] == "PREPARED"
+    assert logic.get_chart_status(now - timedelta(hours=1), now)["code"] == "DEPARTED"
+
+    pool = logic.build_seat_pool({"class_code": "3A", "coach_prefix": "B", "total_seats": 16, "seats_per_coach": 8})
+    occ = set()
+    picked = logic.assign_berth_from_pool(pool, occ, "Lower", exact_coach="B2", exact_seat="4")
+    assert picked["coach"] == "B2" and picked["seat_number"] == "4"
+
+
 def test_fastapi_endpoints_without_db():
     client = TestClient(app)
 

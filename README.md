@@ -93,5 +93,34 @@ On first startup, RailSync automatically executes `sql/schema.sql`, `sql/seed.sq
 
 ## Run Tests
 ```bash
-pytest -v
+.venv/bin/python -m pytest -v
+```
+
+## Real-World Enhancements Added
+- **Interactive Coach Seat Map (`/seatmap/{train_id}`):** Click any green berth (`LB`, `MB`, `UB`, `SL`, `SU`, `WS`, `AS`) in any coach to reserve that exact seat on your segment.
+- **Scannable QR Code & Downloadable PDF E-Ticket (`/pnr/{pnr}/qr.svg`, `/pnr/{pnr}/pdf`):** IRCTC-style Electronic Reservation Slip (ERS) with embedded QR verification payload.
+- **Chart Preparation Status & Countdown:** Automatically shows `Chart Not Prepared`, `Chart Prepared` (within 4 hrs of departure), or `Train Departed` with live time remaining.
+- **Optional Live Indian Railways PNR Fallback (`app/external.py`):** Set `LIVE_RAIL_API_KEY` (RapidAPI IRCTC key) in `.env` to look up external real-world PNRs when not found in RailSync's MySQL database.
+- **Optional Email E-Tickets & Refund Receipts (`app/notifications.py`):** Set `SMTP_HOST`, `SMTP_USER`, and `SMTP_PASS` in `.env` to send HTML confirmation and cancellation emails automatically.
+
+## Deploy to Vercel
+
+This repo includes [vercel.json](vercel.json) configured for Vercel's Python FastAPI runtime (`app/main.py` on Fluid Compute).
+
+1. **Provision a Cloud MySQL Database** (Vercel serverless functions cannot reach `127.0.0.1:3306`):
+   - Recommended free/managed options: **TiDB Cloud Serverless**, **Aiven for MySQL**, **Railway MySQL**, or **DigitalOcean Managed MySQL**.
+2. **Import your GitHub repo on Vercel**:
+   - Go to https://vercel.com/new and select `Nishkarsh-kumar212/Railway-Sync`.
+   - Vercel automatically detects FastAPI (`app/main.py`).
+3. **Add Environment Variables in Vercel Project Settings**:
+   - `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE`
+   - `MYSQL_SSL=true` (required by most cloud MySQL providers)
+   - `AUTO_INIT_DB=true` (auto-creates tables & seeds data on first cold start; switch to `false` after first boot if preferred)
+   - Optional: `LIVE_RAIL_API_KEY`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`
+4. **Deploy!** Once live, open `https://<your-app>.vercel.app` and Swagger docs at `https://<your-app>.vercel.app/docs`.
+
+Or deploy via CLI:
+```bash
+npm i -g vercel
+vercel --prod
 ```

@@ -21,7 +21,10 @@ def _connect(include_db: bool = True) -> pymysql.Connection:
         "charset": "utf8mb4",
         "cursorclass": DictCursor,
         "autocommit": False,
+        "connect_timeout": 10,
     }
+    if config.MYSQL_SSL:
+        kwargs["ssl"] = {"ssl": {}}
     if include_db:
         kwargs["database"] = config.MYSQL_DATABASE
     return pymysql.connect(**kwargs)

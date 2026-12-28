@@ -8,7 +8,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 
-from app import auth, db, logic, queries, services
+from app import auth, db, external, logic, notifications, queries, services, ticket_media
 
 router = APIRouter(prefix="/api", tags=["RailSync API"])
 
@@ -31,6 +31,8 @@ class PassengerInput(BaseModel):
     age: int = Field(ge=1, le=120)
     gender: Literal["Male", "Female", "Other"]
     berth_preference: str = "No Preference"
+    preferred_coach: Optional[str] = None
+    preferred_seat: Optional[str] = None
 
 
 class BookingRequest(BaseModel):
@@ -232,6 +234,26 @@ def api_train_availability(
             raise HTTPException(status_code=400, detail=str(exc))
 
 
+@router.get("/trains/{train_id}/seatmap")
+def api_train_seatmap(
+    train_id: int,
+    from_station: str = Query(alias="from"),
+    to_station: str = Query(alias="to"),
+    date: str = Query(),
+    class_code: str = Query(),
+    coach: Optional[str] = Query(default=None),
+):
+    with db.get_cursor() as cur:
+        try:
+            return services.get_coach_seat_map(
+                cur, train_id, from_station.strip().upper(), to_station.strip().upper(), date, class_code.upper(), coach
+            )
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+
 # ---------------- PNR & REFUNDS ----------------
 @router.get("/pnr/{pnr}")
 def api_pnr_lookup(pnr: str):
@@ -240,9 +262,46 @@ def api_pnr_lookup(pnr: str):
     with db.get_cursor() as cur:
         cur.execute(queries.GET_BOOKING_BY_PNR, (pnr,))
         booking = cur.fetchone()
-        if not booking:
-            raise HTTPException(status_code=404, detail=f"No reservation found for PNR {pnr}.")
-        return {"booking": services.get_full_booking(cur, booking)}
+        if booking:
+            hydrated = services.get_full_booking(cur, booking)
+            return {
+                "source": "railsync_mysql",
+                "chart_status": logic.get_chart_status(hydrated["departure_datetime"]),
+                "booking": hydrated,
+            }
+    # Optional hybrid fallback to live Indian Railways PNR API if configured in .env
+    if len(pnr) == 10 and external.is_live_api_configured():
+        live = external.fetch_live_pnr(pnr)
+        if live and live.get("source") == "live_irctc":
+            return {"source": "live_irctc", "live_pnr": live}
+    raise HTTPException(status_code=404, detail=f"No reservation found for PNR {pnr}.")
+
+
+@router.get("/pnr/{pnr}/qr.svg")
+def api_pnr_qr(pnr: str):
+    with db.get_cursor() as cur:
+        cur.execute(queries.GET_BOOKING_BY_PNR, (pnr,))
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Booking not found.")
+        svg = ticket_media.generate_qr_svg(services.get_full_booking(cur, row))
+    return Response(content=svg, media_type="image/svg+xml")
+
+
+@router.get("/pnr/{pnr}/pdf")
+def api_pnr_pdf(pnr: str):
+    with db.get_cursor() as cur:
+        cur.execute(queries.GET_BOOKING_BY_PNR, (pnr,))
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Booking not found.")
+        hydrated = services.get_full_booking(cur, row)
+        pdf_bytes = ticket_media.generate_ticket_pdf(hydrated, logic.get_chart_status(hydrated["departure_datetime"]))
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="RailSync-ERS-{pnr}.pdf"'},
+    )
 
 
 @router.post("/refunds/estimate")
@@ -286,7 +345,8 @@ def api_create_booking(payload: BookingRequest, request: Request):
                 contact_phone=payload.contact_phone or user["phone"],
                 passengers=[p.model_dump() for p in payload.passengers],
             )
-            return {"booking": booking}
+            email_sent = notifications.send_booking_confirmation(booking)
+            return {"booking": booking, "email_sent": email_sent}
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
         except ValueError as exc:
@@ -300,7 +360,9 @@ def api_cancel_booking(pnr: str, payload: CancelRequest, request: Request):
     with db.get_cursor(commit=True) as cur:
         user = _require_user(cur, request)
         try:
-            return services.cancel_booking_tx(cur, user, pnr, payload.passenger_ids, payload.reason)
+            res = services.cancel_booking_tx(cur, user, pnr, payload.passenger_ids, payload.reason)
+            res["email_sent"] = notifications.send_cancellation_receipt(res["booking"], res["total_refund"], res["total_deduction"])
+            return res
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
         except PermissionError as exc:
