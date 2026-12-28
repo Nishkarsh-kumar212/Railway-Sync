@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}MySQL Setup Required | RailSync{% endblock %}
+{% block content %}
+<div class="container page-pad" style="max-width:760px">
+  <div class="card">
+    <span class="badge badge-rac mb-12">Database Connection Needed</span>
+    <h1 style="margin:0 0 8px">Cannot connect to MySQL Server</h1>
+    <p class="muted">RailSync is configured to use <strong>MySQL</strong> at <code>{{ mysql_host }}:{{ mysql_port }}</code> (database <code>{{ mysql_database }}</code>, user <code>{{ mysql_user }}</code>).</p>
+    <div class="alert alert-err mt-16">{{ error_msg }}</div>
+
+    <h3 class="card-title mt-24">Quick Setup</h3>
+    <ol class="small" style="line-height:1.9; color:var(--slate)">
+      <li>Install &amp; start MySQL locally (e.g., <code>brew install mysql &amp;&amp; brew services start mysql</code>).</li>
+      <li>Copy <code>.env.example</code> to <code>.env</code> and set your <code>MYSQL_USER</code> and <code>MYSQL_PASSWORD</code>.</li>
+      <li>Restart FastAPI — <code>sql/schema.sql</code> and <code>sql/seed.sql</code> run automatically on startup!</li>
+      <li>Or import manually: <code>mysql -u root -p &lt; sql/schema.sql &amp;&amp; mysql -u root -p &lt; sql/seed.sql</code>.</li>
+    </ol>
+    <a href="/docs" class="btn btn-primary mt-12">Open FastAPI Swagger Docs (/docs)</a>
+  </div>
+</div>
+{% endblock %}

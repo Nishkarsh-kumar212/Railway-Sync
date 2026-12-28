@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Admin — Refund Ledger | RailSync{% endblock %}
+{% block content %}
+<div class="container page-pad">
+  {% include "admin_header.html" %}
+  <div class="card">
+    {% if not refunds %}
+      <p class="muted">No refunds have been processed yet. When any booking is cancelled, the automatic refund record is saved in MySQL and appears here.</p>
+    {% else %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Refund Ref</th><th>PNR / Passenger</th><th>Train</th><th>Policy Applied</th><th class="text-right">Gross</th><th class="text-right">Fee</th><th class="text-right">Refunded</th></tr></thead>
+          <tbody>
+            {% for r in refunds %}
+              <tr>
+                <td class="mono small"><strong>{{ r.refund_ref }}</strong></td>
+                <td><div class="mono">{{ r.pnr }}</div><div class="muted small">{{ r.passenger_name or '' }}</div></td>
+                <td class="small">{{ r.train_number }} · {{ r.class_code }}</td>
+                <td class="small">{{ r.policy_applied }}</td>
+                <td class="text-right mono">{{ r.gross_fare|inr }}</td>
+                <td class="text-right mono" style="color:var(--red)">-{{ r.deduction_amount|inr }}</td>
+                <td class="text-right mono" style="color:var(--emerald); font-weight:700">{{ r.refund_amount|inr }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

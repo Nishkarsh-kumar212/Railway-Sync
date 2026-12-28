@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Manage Schedule — {{ train.train_number }} | RailSync{% endblock %}
+{% block content %}
+<div class="container page-pad" style="max-width:960px">
+  <div class="page-header">
+    <a href="/admin" class="muted small" style="text-decoration:none">← Back to Admin Panel</a>
+    <h1 style="margin:6px 0 4px">Manage Schedule — {{ train.train_number }} {{ train.name }}</h1>
+    <p class="muted">Stops are automatically ordered by cumulative distance from origin (km).</p>
+  </div>
+
+  <div class="card mb-24">
+    <h3 class="card-title mb-12">Current Stops ({{ train.stops|length }})</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Order</th><th>Station</th><th>Arrival</th><th>Departure</th><th>Day</th><th>Distance</th><th>Platform</th><th class="text-right">Action</th></tr></thead>
+        <tbody>
+          {% for s in train.stops %}
+            <tr>
+              <td class="mono">{{ s.stop_order }}</td>
+              <td><strong>{{ s.station_code }}</strong> — {{ s.station_name }}</td>
+              <td class="mono">{{ s.arrival_time or 'Origin' }}</td>
+              <td class="mono">{{ s.departure_time or 'Dest' }}</td>
+              <td class="mono">Day {{ s.day_number }}</td>
+              <td class="mono">{{ s.distance_km }} km</td>
+              <td class="mono">PF {{ s.platform }}</td>
+              <td class="text-right">
+                <form method="post" action="/admin/trains/{{ train.id }}/schedule/remove/{{ s.station_code }}" style="margin:0">
+                  <button type="submit" class="btn btn-xs btn-danger-outline" {% if train.stops|length <= 2 %}disabled{% endif %}>Remove</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <form class="card" method="post" action="/admin/trains/{{ train.id }}/schedule/add">
+    <h3 class="card-title mb-12">Add Intermediate Stop</h3>
+    <div class="form-grid-3">
+      <div class="field">
+        <label>Station</label>
+        <select name="station_code" required>
+          {% for st in stations %}<option value="{{ st.code }}">{{ st.code }} — {{ st.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field"><label>Arrival Time</label><input type="time" name="arrival_time" value="10:00" required /></div>
+      <div class="field"><label>Departure Time</label><input type="time" name="departure_time" value="10:05" required /></div>
+      <div class="field"><label>Day Number</label><input type="number" name="day_number" value="1" min="1" max="5" required /></div>
+      <div class="field"><label>Distance from Origin (km)</label><input type="number" name="distance_km" value="250" min="0" required /></div>
+      <div class="field"><label>Platform</label><input type="text" name="platform" value="1" maxlength="6" /></div>
+    </div>
+    <button type="submit" class="btn btn-primary mt-16">+ Add Stop to Schedule</button>
+  </form>
+</div>
+{% endblock %}

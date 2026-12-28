@@ -1,0 +1,23 @@
+<div class="page-header row-between">
+  <div>
+    <h1>Admin Control Panel</h1>
+    <p class="muted">Manage trains, multi-stop schedules, stations, bookings, and refund audit logs in MySQL.</p>
+  </div>
+  <a href="/admin/trains/new" class="btn btn-primary">+ Add New Train</a>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card"><div class="k-label">Active Trains</div><div class="k-val">{{ stats.active_trains }} / {{ stats.total_trains }}</div></div>
+  <div class="kpi-card"><div class="k-label">Stations</div><div class="k-val">{{ stats.total_stations }}</div></div>
+  <div class="kpi-card"><div class="k-label">Total Bookings</div><div class="k-val">{{ stats.total_bookings }}</div></div>
+  <div class="kpi-card"><div class="k-label">Gross Revenue</div><div class="k-val">{{ stats.gross_revenue|inr }}</div></div>
+  <div class="kpi-card"><div class="k-label">Refunds Issued</div><div class="k-val red">{{ stats.total_refunds|inr }}</div></div>
+  <div class="kpi-card"><div class="k-label">Net Revenue</div><div class="k-val green">{{ stats.net_revenue|inr }}</div></div>
+</div>
+
+<div class="tabs-bar mt-24 mb-16">
+  <a href="/admin" class="tab-pill {% if admin_tab == 'trains' %}active{% endif %}">Trains &amp; Schedules</a>
+  <a href="/admin/stations" class="tab-pill {% if admin_tab == 'stations' %}active{% endif %}">Stations</a>
+  <a href="/admin/bookings" class="tab-pill {% if admin_tab == 'bookings' %}active{% endif %}">All Bookings</a>
+  <a href="/admin/refunds" class="tab-pill {% if admin_tab == 'refunds' %}active{% endif %}">Refund Ledger</a>
+</div>

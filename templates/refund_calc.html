@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Automatic Refund Calculator | RailSync{% endblock %}
+{% block content %}
+<div class="container page-pad">
+  <div class="page-header">
+    <h1>Automatic Refund Calculator</h1>
+    <p class="muted">Estimate exact cancellation charges and automatic refund amounts using our SQL-backed refund rules.</p>
+  </div>
+
+  <div class="refund-calc-grid">
+    <form class="card" method="get" action="/refund-calculator">
+      <h3 class="card-title mb-16">Calculate Refund</h3>
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="class_code">Travel Class</label>
+          <select id="class_code" name="class_code">
+            {% for code, label in [('1A','1A — AC First (₹240 flat)'), ('EC','EC — Exec Chair (₹240 flat)'), ('2A','2A — AC 2 Tier (₹200 flat)'), ('CC','CC — Chair Car (₹200 flat)'), ('3A','3A — AC 3 Tier (₹180 flat)'), ('SL','SL — Sleeper (₹120 flat)')] %}
+              <option value="{{ code }}" {% if class_code == code %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="ticket_status">Ticket Status</label>
+          <select id="ticket_status" name="ticket_status">
+            <option value="CONFIRMED" {% if ticket_status == 'CONFIRMED' %}selected{% endif %}>Confirmed (CNF)</option>
+            <option value="RAC" {% if ticket_status == 'RAC' %}selected{% endif %}>RAC</option>
+            <option value="WAITLIST" {% if ticket_status == 'WAITLIST' %}selected{% endif %}>Waitlisted (WL)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="gross_fare">Ticket Fare Paid (₹)</label>
+          <input id="gross_fare" type="number" name="gross_fare" min="50" max="50000" step="1" value="{{ gross_fare|int }}" required />
+        </div>
+        <div class="field">
+          <label for="hours_before">Hours Before Departure</label>
+          <input id="hours_before" type="number" name="hours_before" min="-5" max="720" step="0.5" value="{{ hours_before }}" required />
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary mt-20">Calculate Refund</button>
+    </form>
+
+    <div class="card">
+      <h3 class="card-title">Estimated Refund Breakdown</h3>
+      <div class="mt-16">
+        <div class="muted small">Net Refund Amount</div>
+        <div class="kpi-big">{{ estimate.refund_amount|inr }}</div>
+        <div class="muted small">{{ estimate.refund_percent }}% of {{ estimate.gross_fare|inr }} returned automatically</div>
+      </div>
+      <div class="refund-bar">
+        <div class="refund-bar-get" style="width:{{ estimate.refund_percent }}%"></div>
+        <div class="refund-bar-fee" style="width:{{ 100 - estimate.refund_percent }}%"></div>
+      </div>
+      <div class="row-between small">
+        <span style="color:var(--emerald); font-weight:700">Refund: {{ estimate.refund_amount|inr }}</span>
+        <span style="color:var(--red); font-weight:700">Deduction: {{ estimate.deduction_amount|inr }}</span>
+      </div>
+      <div class="policy-box"><strong>Rule Applied:</strong> {{ estimate.policy_applied }}</div>
+    </div>
+  </div>
+
+  <div class="card mt-24">
+    <h3 class="card-title mb-12">Official Cancellation &amp; Refund Policy</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Ticket Status</th><th>Hours Before Departure</th><th>Cancellation Charge</th><th>Net Refund</th></tr></thead>
+        <tbody>
+          <tr><td><span class="badge badge-confirmed">CONFIRMED</span></td><td>More than 48 hours</td><td>Flat fee: 1A/EC ₹240 · 2A/CC ₹200 · 3A ₹180 · SL ₹120</td><td>Fare minus flat fee</td></tr>
+          <tr><td><span class="badge badge-confirmed">CONFIRMED</span></td><td>12 to 48 hours</td><td>25% of fare (minimum flat class fee)</td><td>Up to 75%</td></tr>
+          <tr><td><span class="badge badge-confirmed">CONFIRMED</span></td><td>4 to 12 hours</td><td>50% of fare (minimum flat class fee)</td><td>Up to 50%</td></tr>
+          <tr><td><span class="badge badge-confirmed">CONFIRMED</span></td><td>Less than 4 hours</td><td>100% of fare</td><td>₹0 (Non-refundable)</td></tr>
+          <tr><td><span class="badge badge-rac">RAC</span> / <span class="badge badge-wl">WAITLIST</span></td><td>30 minutes or more</td><td>Flat ₹60 clerkage charge</td><td>Fare minus ₹60</td></tr>
+          <tr><td><span class="badge badge-rac">RAC</span> / <span class="badge badge-wl">WAITLIST</span></td><td>Less than 30 minutes</td><td>100% of fare</td><td>₹0 (Non-refundable)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

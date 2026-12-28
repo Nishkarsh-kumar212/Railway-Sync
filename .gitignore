@@ -1,0 +1,14 @@
+# Environment & secrets
+.env
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# macOS
+.DS_Store
+
+# Logs
+*.log

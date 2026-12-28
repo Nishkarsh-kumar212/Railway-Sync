@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}PNR Status | RailSync{% endblock %}
+{% block content %}
+<div class="container page-pad">
+  <div class="page-header">
+    <h1>PNR Status Enquiry</h1>
+    <p class="muted">Check your live reservation status, coach/berth allocation, and automatic refund history.</p>
+  </div>
+
+  <form class="card mb-24" method="get" action="/pnr" style="max-width:760px">
+    <div class="row-gap" style="flex-wrap:nowrap">
+      <input type="text" name="pnr" value="{{ pnr_query }}" placeholder="Enter 10-digit PNR (e.g. 4829105374)"
+             pattern="\d{6,14}" required
+             style="flex:1; font-family:var(--font-mono); font-size:18px; font-weight:700; letter-spacing:0.08em; padding:12px 16px; border:1.5px solid var(--border-strong); border-radius:8px" />
+      <button type="submit" class="btn btn-primary" style="height:48px">Check Status</button>
+    </div>
+    <div class="popular-routes">
+      <span class="muted small"><strong>Sample PNRs:</strong></span>
+      <a class="route-chip" href="/pnr?pnr=4829105374">4829105374</a>
+      <a class="route-chip" href="/pnr?pnr=6394812057">6394812057</a>
+      <a class="route-chip" href="/pnr?pnr=7152048931">7152048931</a>
+    </div>
+  </form>
+
+  {% if pnr_err %}
+    <div class="alert alert-err">{{ pnr_err }}</div>
+  {% endif %}
+
+  {% if booking %}
+    <div class="ticket-card mt-20">
+      <div class="ticket-banner">
+        <div>
+          <div class="ticket-pnr-label">PNR Number</div>
+          <div class="ticket-pnr-num">{{ booking.pnr }}</div>
+        </div>
+        <div class="text-right">
+          <span class="badge badge-{{ booking.status|lower }}" style="font-size:12.5px; padding:5px 12px">{{ booking.status }}</span>
+          <div class="small mt-8" style="color:#dbeafe">{{ booking.train.train_number }} · {{ booking.train.name }}</div>
+        </div>
+      </div>
+
+      <div class="ticket-body">
+        <div class="ticket-route-box">
+          <div>
+            <div class="muted small">BOARDING</div>
+            <div class="mono" style="font-size:20px; font-weight:800">{{ booking.from_stop.departure_time if booking.from_stop else '' }}</div>
+            <div><strong>{{ booking.from_station.name }} ({{ booking.from_station.code }})</strong></div>
+            <div class="muted small">{{ booking.journey_date }} · PF {{ booking.from_stop.platform if booking.from_stop else '1' }}</div>
+          </div>
+          <div class="text-center">
+            <div class="small mono"><strong>{{ booking.duration_formatted }}</strong></div>
+            <div class="muted small">{{ booking.distance_km }} km · {{ booking.class_code }}</div>
+          </div>
+          <div class="text-right">
+            <div class="muted small">ALIGHTING</div>
+            <div class="mono" style="font-size:20px; font-weight:800">{{ booking.to_stop.arrival_time if booking.to_stop else '' }}</div>
+            <div><strong>{{ booking.to_station.name }} ({{ booking.to_station.code }})</strong></div>
+            <div class="muted small">{{ booking.arrival_datetime[:10] }} · PF {{ booking.to_stop.platform if booking.to_stop else '1' }}</div>
+          </div>
+        </div>
+
+        <div class="table-wrap mt-20">
+          <table class="data-table">
+            <thead>
+              <tr><th>#</th><th>Passenger</th><th>Status</th><th>Coach / Berth</th><th class="text-right">Fare</th><th class="text-right">Refund</th></tr>
+            </thead>
+            <tbody>
+              {% for p in booking.passengers %}
+                <tr>
+                  <td>{{ loop.index }}</td>
+                  <td><strong>{{ p.passenger_name }}</strong><div class="muted small">{{ p.age }} yrs · {{ p.gender }}</div></td>
+                  <td><span class="badge badge-{{ p.status|lower }}">{{ p.status }}</span></td>
+                  <td class="mono">{% if p.status == 'CANCELLED' %}—{% elif p.coach and p.seat_number %}{{ p.coach }}-{{ p.seat_number }} ({{ p.berth_type }}){% else %}TBD{% endif %}</td>
+                  <td class="text-right mono">{{ p.fare|inr }}</td>
+                  <td class="text-right mono">{% if p.refund_amount > 0 %}{{ p.refund_amount|inr }}{% else %}—{% endif %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="fare-strip mt-20">
+          <div><div class="label">Total Fare Paid</div><div class="val">{{ booking.total_fare|inr }}</div></div>
+          <div><div class="label">Refunded Amount</div><div class="val" style="color:var(--emerald)">{{ booking.refunded_amount|inr }}</div></div>
+          <div><div class="label">Payment Ref</div><div class="val" style="font-size:13px">{{ booking.payment_ref }}</div></div>
+          <div><div class="label">Class</div><div class="val" style="font-size:15px">{{ booking.class_code }} ({{ booking.class_name }})</div></div>
+        </div>
+
+        {% if booking.refunds %}
+          <h4 class="mt-20 mb-8">Refund History</h4>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Refund Ref</th><th>Policy Applied</th><th class="text-right">Fee</th><th class="text-right">Refunded</th><th>Status</th></tr></thead>
+              <tbody>
+                {% for r in booking.refunds %}
+                  <tr>
+                    <td class="mono small"><strong>{{ r.refund_ref }}</strong></td>
+                    <td class="small">{{ r.policy_applied }}</td>
+                    <td class="text-right mono">{{ r.deduction_amount|inr }}</td>
+                    <td class="text-right mono" style="color:var(--emerald); font-weight:700">{{ r.refund_amount|inr }}</td>
+                    <td><span class="badge badge-processed">{{ r.status }}</span></td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+
+        <div class="row-between mt-20 no-print">
+          <div class="muted small">Contact: {{ booking.contact_email }} · {{ booking.contact_phone }}</div>
+          <div class="row-gap">
+            <a class="btn btn-sm btn-outline" href="/bookings">My Bookings</a>
+            {% if booking.status != 'CANCELLED' and user and (user.id == booking.user_id or user.role == 'admin') %}
+              <a class="btn btn-sm btn-danger-outline" href="/bookings/{{ booking.pnr }}/cancel">Cancel / Refund</a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

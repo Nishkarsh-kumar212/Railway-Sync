@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}RailSync — Search Trains &amp; Check Seat Availability{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="container">
+    <h1>Book train tickets across India, effortlessly.</h1>
+    <p>Powered by Python, FastAPI, and MySQL — with segment-aware seat availability, instant 10-digit PNR generation, and automatic refund calculation.</p>
+
+    <form class="search-card" method="get" action="/">
+      <div class="search-grid">
+        <div class="field">
+          <label for="fromSel">From Station</label>
+          <select id="fromSel" name="from" required>
+            {% for s in stations %}
+              <option value="{{ s.code }}" {% if s.code == from_code %}selected{% endif %}>
+                {{ s.code }} — {{ s.name }} ({{ s.city }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="toSel">To Station</label>
+          <select id="toSel" name="to" required>
+            {% for s in stations %}
+              <option value="{{ s.code }}" {% if s.code == to_code %}selected{% endif %}>
+                {{ s.code }} — {{ s.name }} ({{ s.city }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="dateInput">Journey Date</label>
+          <input id="dateInput" type="date" name="date" value="{{ journey_date }}" min="{{ today_iso }}" required />
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="height:44px; padding:0 24px">Search Trains</button>
+      </div>
+
+      <div class="popular-routes">
+        <span class="muted small"><strong>Popular routes:</strong></span>
+        <a class="route-chip" href="/?from=NDLS&to=MMCT&date={{ journey_date }}">New Delhi → Mumbai</a>
+        <a class="route-chip" href="/?from=NDLS&to=HWH&date={{ journey_date }}">New Delhi → Howrah</a>
+        <a class="route-chip" href="/?from=NDLS&to=BSB&date={{ journey_date }}">New Delhi → Varanasi</a>
+        <a class="route-chip" href="/?from=NDLS&to=BPL&date={{ journey_date }}">New Delhi → Bhopal</a>
+        <a class="route-chip" href="/?from=AGC&to=BPL&date={{ journey_date }}">Agra → Bhopal</a>
+        <a class="route-chip" href="/?from=MAS&to=SBC&date={{ journey_date }}">Chennai → Bengaluru</a>
+      </div>
+    </form>
+  </div>
+</section>
+
+<div class="container page-pad">
+  {% if search_err %}
+    <div class="alert alert-err mb-16">{{ search_err }}</div>
+  {% endif %}
+
+  {% if results %}
+    <div class="row-between mb-16">
+      <div>
+        <h2 style="margin:0">{{ results.query.from.name }} ({{ results.query.from.code }}) → {{ results.query.to.name }} ({{ results.query.to.code }})</h2>
+        <p class="muted small" style="margin:4px 0 0">{{ results.filtered_trains|length }} train(s) shown for {{ results.query.date }} ({{ results.query.day }})</p>
+      </div>
+      <div class="row-gap">
+        <a href="/?from={{ from_code }}&to={{ to_code }}&date={{ journey_date }}&sort={{ sort }}&train_type=ALL" class="tab-pill {% if train_type == 'ALL' %}active{% endif %}">All</a>
+        {% for tp in results.all_types %}
+          <a href="/?from={{ from_code }}&to={{ to_code }}&date={{ journey_date }}&sort={{ sort }}&train_type={{ tp }}" class="tab-pill {% if train_type == tp %}active{% endif %}">{{ tp }}</a>
+        {% endfor %}
+        <a href="/?from={{ from_code }}&to={{ to_code }}&date={{ journey_date }}&sort=departure&train_type={{ train_type }}" class="btn btn-xs {% if sort == 'departure' %}btn-primary{% else %}btn-outline{% endif %}">Departure</a>
+        <a href="/?from={{ from_code }}&to={{ to_code }}&date={{ journey_date }}&sort=duration&train_type={{ train_type }}" class="btn btn-xs {% if sort == 'duration' %}btn-primary{% else %}btn-outline{% endif %}">Fastest</a>
+        <a href="/?from={{ from_code }}&to={{ to_code }}&date={{ journey_date }}&sort=fare&train_type={{ train_type }}" class="btn btn-xs {% if sort == 'fare' %}btn-primary{% else %}btn-outline{% endif %}">Lowest Fare</a>
+      </div>
+    </div>
+
+    {% if results.filtered_trains|length == 0 %}
+      <div class="empty-state">
+        <h3>No direct trains found</h3>
+        <p class="muted">No active trains operate between {{ results.query.from.code }} and {{ results.query.to.code }} with the selected filter.</p>
+      </div>
+    {% endif %}
+
+    {% for t in results.filtered_trains %}
+      <article class="train-card {% if not t.runs_on_date %}not-running{% endif %}">
+        <div class="train-head">
+          <div class="row-gap">
+            <span class="train-num">{{ t.train_number }}</span>
+            <h3 class="train-name">{{ t.name }}</h3>
+            <span class="type-pill">{{ t.train_type }}</span>
+            {% if not t.runs_on_date %}<span class="badge badge-wl">Not running on {{ results.query.day }}</span>{% endif %}
+          </div>
+          <div class="row-gap" style="gap:3px">
+            {% set rdays = t.running_days.split(',') %}
+            {% for d in DAY_NAMES %}
+              <span class="day-dot {% if d in rdays %}on{% endif %}" title="{{ d }}">{{ d[0] }}</span>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="route-timeline">
+          <div class="station-point">
+            <div class="time">{{ t.departure_time }}</div>
+            <div class="code">{{ t.from_station.code }} · {{ t.from_station.name }}</div>
+            <div class="meta">Platform {{ t.from_platform }}</div>
+          </div>
+          <div class="text-center">
+            <div class="small"><strong>{{ t.duration_formatted }}</strong></div>
+            <div class="track-bar"></div>
+            <div class="muted small">{{ t.distance_km }} km · {{ t.intermediate_stops }} stop(s)</div>
+          </div>
+          <div class="station-point right">
+            <div class="time">{{ t.arrival_time }}{% if t.day_offset > 0 %}<span class="day-offset">+{{ t.day_offset }}d</span>{% endif %}</div>
+            <div class="code">{{ t.to_station.code }} · {{ t.to_station.name }}</div>
+            <div class="meta">Platform {{ t.to_platform }}</div>
+          </div>
+          <div>
+            <a class="btn btn-sm btn-outline" href="/availability/{{ t.train_id }}?from={{ from_code }}&to={{ to_code }}&date={{ journey_date }}">Schedule &amp; 6-Day View</a>
+          </div>
+        </div>
+
+        <div class="class-grid">
+          {% for c in t.classes %}
+            <a class="class-tile" href="/availability/{{ t.train_id }}?from={{ from_code }}&to={{ to_code }}&date={{ journey_date }}&class_code={{ c.class_code }}">
+              <div class="ct-top">
+                <span class="ct-code">{{ c.class_code }}</span>
+                <span class="ct-fare">{{ c.fare.total_per_passenger|inr }}</span>
+              </div>
+              <div class="ct-name">{{ c.class_name }}</div>
+              <div class="ct-status {{ c.badge_type }}">
+                {% if t.runs_on_date %}{{ c.status_label }}{% else %}NOT OPERATING{% endif %}
+              </div>
+            </a>
+          {% endfor %}
+        </div>
+      </article>
+    {% endfor %}
+  {% endif %}
+</div>
+{% endblock %}

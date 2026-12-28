@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Admin Panel — Trains &amp; Schedules | RailSync{% endblock %}
+{% block content %}
+<div class="container page-pad">
+  {% include "admin_header.html" %}
+  <div class="card">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>Train</th><th>Type</th><th>Route &amp; Stops</th><th>Classes &amp; Capacity</th><th>Status</th><th class="text-right">Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for t in trains %}
+            <tr>
+              <td>
+                <div class="mono"><strong>{{ t.train_number }}</strong></div>
+                <div><strong>{{ t.name }}</strong></div>
+                <div class="muted small">{{ t.running_days }}</div>
+              </td>
+              <td><span class="type-pill">{{ t.train_type }}</span></td>
+              <td>
+                <strong>{{ t.stops[0].station_code if t.stops else '?' }} → {{ t.stops[-1].station_code if t.stops else '?' }}</strong>
+                <div class="muted small">{{ t.stops|length }} stops · {{ t.stops[-1].distance_km if t.stops else 0 }} km</div>
+              </td>
+              <td class="small">
+                {% for c in t.classes %}
+                  <div><strong>{{ c.class_code }}</strong>: {{ c.total_seats }} seats (₹{{ c.rate_per_km }}/km)</div>
+                {% endfor %}
+              </td>
+              <td><span class="badge {% if t.is_active %}badge-active{% else %}badge-inactive{% endif %}">{% if t.is_active %}Active{% else %}Inactive{% endif %}</span></td>
+              <td class="text-right">
+                <div class="row-gap" style="justify-content:flex-end">
+                  <a href="/admin/trains/{{ t.id }}/edit" class="btn btn-xs btn-outline">Edit</a>
+                  <a href="/admin/trains/{{ t.id }}/schedule" class="btn btn-xs btn-primary">Schedule</a>
+                  <form method="post" action="/admin/trains/{{ t.id }}/delete" style="margin:0">
+                    <button type="submit" class="btn btn-xs btn-danger-outline">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

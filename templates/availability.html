@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Seat Availability — {{ data.train.train_number }} | RailSync{% endblock %}
+{% block content %}
+<div class="container page-pad">
+  <div class="row-between mb-16">
+    <div>
+      <a href="/?from={{ from_code }}&to={{ to_code }}&date={{ journey_date }}" class="muted small" style="text-decoration:none">← Back to search results</a>
+      <h1 style="margin:6px 0 4px">{{ data.train.train_number }} · {{ data.train.name }}</h1>
+      <p class="muted">{{ data.from_stop.station_name }} ({{ data.from_stop.station_code }}) → {{ data.to_stop.station_name }} ({{ data.to_stop.station_code }}) · {{ data.distance_km }} km</p>
+    </div>
+    <span class="type-pill">{{ data.train.train_type }}</span>
+  </div>
+
+  <div class="card">
+    <div class="row-between mb-12">
+      <h3 class="card-title">6-Day Segment-Aware Seat Availability</h3>
+      <div class="row-gap">
+        <a href="/availability/{{ data.train.id }}?from={{ from_code }}&to={{ to_code }}&date={{ journey_date }}" class="tab-pill {% if not selected_class %}active{% endif %}">All Classes</a>
+        {% for c in data.train.classes %}
+          <a href="/availability/{{ data.train.id }}?from={{ from_code }}&to={{ to_code }}&date={{ journey_date }}&class_code={{ c.class_code }}" class="tab-pill {% if selected_class == c.class_code %}active{% endif %}">{{ c.class_code }}</a>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% for day_item in data.calendar %}
+      <div style="padding:14px 0; border-top:1px solid var(--border)">
+        <div class="row-between mb-8">
+          <strong>{{ day_item.date }} ({{ day_item.day }})</strong>
+          {% if not day_item.runs_on_date %}<span class="badge badge-wl">Not Operating</span>{% endif %}
+        </div>
+        <div class="avail-strip" style="margin-top:6px">
+          {% for c in day_item.classes %}
+            <div class="avail-day-card {% if not day_item.runs_on_date %}runs-no{% endif %}">
+              <div class="ct-top">
+                <span class="ct-code">{{ c.class_code }}</span>
+                <span class="mono small"><strong>{{ c.fare.total_per_passenger|inr }}</strong></span>
+              </div>
+              <div class="ct-status {{ c.badge_type }}">
+                {% if day_item.runs_on_date %}{{ c.status_label }}{% else %}N/A{% endif %}
+              </div>
+              <div class="muted small">Base {{ c.fare.base_fare|inr }} + GST</div>
+              {% if day_item.runs_on_date and c.bookable_count > 0 %}
+                <a class="btn btn-xs btn-primary" href="/book?train_id={{ data.train.id }}&from={{ from_code }}&to={{ to_code }}&date={{ day_item.date }}&class_code={{ c.class_code }}">Book Now</a>
+              {% else %}
+                <span class="btn btn-xs btn-outline" style="opacity:0.5">Unavailable</span>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="card mt-24">
+    <h3 class="card-title mb-16">Full Route Schedule</h3>
+    <div class="timeline-list">
+      {% for s in data.train.stops %}
+        <div class="timeline-item">
+          <div>
+            <strong>{{ s.station_name }} ({{ s.station_code }})</strong>
+            <div class="muted small">{{ s.city }}, {{ s.state }} · Platform {{ s.platform }}</div>
+          </div>
+          <div class="text-right mono small">
+            <div>Arr: <strong>{{ s.arrival_time or 'Origin' }}</strong> · Dep: <strong>{{ s.departure_time or 'Dest' }}</strong></div>
+            <div class="muted">Day {{ s.day_number }} · {{ s.distance_km }} km</div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

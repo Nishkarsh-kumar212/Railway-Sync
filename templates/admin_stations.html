@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Admin — Stations | RailSync{% endblock %}
+{% block content %}
+<div class="container page-pad">
+  {% include "admin_header.html" %}
+
+  <form class="card mb-20" method="post" action="/admin/stations">
+    <h3 class="card-title mb-12">Add New Station</h3>
+    <div style="display:grid; grid-template-columns:120px 1fr 1fr 1fr auto; gap:12px; align-items:end">
+      <div class="field"><label>Code</label><input type="text" name="code" placeholder="INDB" maxlength="6" required /></div>
+      <div class="field"><label>Station Name</label><input type="text" name="name" placeholder="Indore Jn" required /></div>
+      <div class="field"><label>City</label><input type="text" name="city" placeholder="Indore" required /></div>
+      <div class="field"><label>State</label><input type="text" name="state" placeholder="Madhya Pradesh" required /></div>
+      <button type="submit" class="btn btn-primary" style="height:42px">Add</button>
+    </div>
+  </form>
+
+  <div class="card">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Code</th><th>Station Name</th><th>City</th><th>State</th><th class="text-right">Action</th></tr></thead>
+        <tbody>
+          {% for s in stations %}
+            <tr>
+              <td class="mono"><strong>{{ s.code }}</strong></td>
+              <td>{{ s.name }}</td>
+              <td>{{ s.city }}</td>
+              <td>{{ s.state }}</td>
+              <td class="text-right">
+                <form method="post" action="/admin/stations/{{ s.code }}/delete" style="margin:0">
+                  <button type="submit" class="btn btn-xs btn-danger-outline">Delete</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

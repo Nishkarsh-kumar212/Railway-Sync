@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Cancel Ticket — PNR {{ booking.pnr }} | RailSync{% endblock %}
+{% block content %}
+<div class="container page-pad" style="max-width:820px">
+  <div class="page-header">
+    <a href="/bookings" class="muted small" style="text-decoration:none">← Back to My Bookings</a>
+    <h1 style="margin:6px 0 4px">Cancel Ticket — PNR {{ booking.pnr }}</h1>
+    <p class="muted">{{ booking.train.train_number }} · {{ booking.train.name }} ({{ booking.from_station.code }} → {{ booking.to_station.code }}, {{ booking.journey_date }})</p>
+  </div>
+
+  {% if not previews %}
+    <div class="empty-state">
+      <h3>All passengers are already cancelled</h3>
+      <a href="/pnr?pnr={{ booking.pnr }}" class="btn btn-primary mt-12">View Refund Details</a>
+    </div>
+  {% else %}
+    <form method="post" action="/bookings/{{ booking.pnr }}/cancel" class="card">
+      <h3 class="card-title mb-12">Select passenger(s) to cancel</h3>
+      {% for item in previews %}
+        <label class="cancel-pax-row">
+          <input type="checkbox" name="passenger_ids" value="{{ item.pax.id }}" checked />
+          <div style="flex:1">
+            <strong>{{ item.pax.passenger_name }}</strong>
+            <span class="muted small">({{ item.pax.age }} yrs · {{ item.pax.gender }})</span>
+            <div class="small muted">{{ item.calc.policy_applied }}</div>
+          </div>
+          <span class="badge badge-{{ item.pax.status|lower }}">{{ item.pax.status }}</span>
+          <div class="text-right mono small">
+            <div>Fare: {{ item.pax.fare|inr }}</div>
+            <div style="color:var(--emerald); font-weight:700">Refund: {{ item.calc.refund_amount|inr }}</div>
+          </div>
+        </label>
+      {% endfor %}
+
+      <div class="field mt-16">
+        <label for="reason">Cancellation Reason</label>
+        <select id="reason" name="reason">
+          <option>Change of travel plans</option>
+          <option>Booked wrong train / date</option>
+          <option>Medical / personal emergency</option>
+          <option>Ticket still waitlisted</option>
+          <option>Other</option>
+        </select>
+      </div>
+
+      <div class="fare-breakdown mt-16">
+        <div class="fb-row"><span>Total Hours Before Departure</span><span class="mono">{{ previews[0].calc.hours_before_departure }} hrs</span></div>
+        <div class="fb-row"><span>Total Deduction (if all checked)</span><span class="mono" style="color:var(--red)">-{{ total_deduction|inr }}</span></div>
+        <div class="fb-row total"><span>Automatic Net Refund (if all checked)</span><span class="mono" style="color:var(--emerald)">{{ total_refund|inr }}</span></div>
+      </div>
+
+      <div class="row-between mt-20">
+        <a href="/bookings" class="btn btn-outline">Keep Ticket</a>
+        <button type="submit" class="btn btn-danger">Confirm Cancellation &amp; Issue Refund</button>
+      </div>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

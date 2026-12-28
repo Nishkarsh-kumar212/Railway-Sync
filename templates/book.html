@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Book Ticket — {{ train.train_number }} | RailSync{% endblock %}
+{% block content %}
+<div class="container page-pad" style="max-width:900px">
+  <div class="page-header">
+    <a href="/availability/{{ train.id }}?from={{ from_stop.station_code }}&to={{ to_stop.station_code }}&date={{ journey_date }}&class_code={{ class_row.class_code }}" class="muted small" style="text-decoration:none">← Back to availability</a>
+    <h1 style="margin:6px 0 4px">Book Railway Ticket</h1>
+    <p class="muted">Complete passenger details below to reserve your seat and generate a 10-digit PNR number.</p>
+  </div>
+
+  <div class="summary-banner mb-16">
+    <div>
+      <strong>{{ train.train_number }} · {{ train.name }}</strong>
+      <div class="small muted">
+        {{ from_stop.station_name }} ({{ from_stop.station_code }}) {{ from_stop.departure_time }} →
+        {{ to_stop.station_name }} ({{ to_stop.station_code }}) {{ to_stop.arrival_time }} ·
+        {{ journey_date }}
+      </div>
+    </div>
+    <div class="row-gap">
+      <span class="badge badge-neutral">{{ class_row.class_code }} · {{ class_row.class_name }}</span>
+      <span class="badge badge-{{ avail.badge_type }}">{{ avail.status_label }}</span>
+    </div>
+  </div>
+
+  <div class="card mb-16" style="padding:14px 18px">
+    <div class="row-between">
+      <span class="small"><strong>Number of Passengers (1–6):</strong></span>
+      <div class="row-gap">
+        {% for n in range(1, 7) %}
+          <a href="/book?train_id={{ train.id }}&from={{ from_stop.station_code }}&to={{ to_stop.station_code }}&date={{ journey_date }}&class_code={{ class_row.class_code }}&pax_count={{ n }}"
+             class="btn btn-xs {% if pax_count == n %}btn-primary{% else %}btn-outline{% endif %}">{{ n }}</a>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <form method="post" action="/book" class="card">
+    <input type="hidden" name="train_id" value="{{ train.id }}" />
+    <input type="hidden" name="from_station_code" value="{{ from_stop.station_code }}" />
+    <input type="hidden" name="to_station_code" value="{{ to_stop.station_code }}" />
+    <input type="hidden" name="journey_date" value="{{ journey_date }}" />
+    <input type="hidden" name="class_code" value="{{ class_row.class_code }}" />
+    <input type="hidden" name="pax_count" value="{{ pax_count }}" />
+
+    <h3 class="card-title mb-12">Passenger Details ({{ pax_count }})</h3>
+
+    {% for i in range(1, pax_count + 1) %}
+      <div class="pax-row">
+        <div class="field">
+          <label>Passenger {{ i }} Full Name</label>
+          <input type="text" name="pax_name_{{ i }}" value="{% if i == 1 %}{{ user.full_name }}{% endif %}" placeholder="Full Name" required minlength="2" />
+        </div>
+        <div class="field">
+          <label>Age</label>
+          <input type="number" name="pax_age_{{ i }}" value="28" min="1" max="120" required />
+        </div>
+        <div class="field">
+          <label>Gender</label>
+          <select name="pax_gender_{{ i }}">
+            <option>Male</option>
+            <option>Female</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Berth Preference</label>
+          <select name="pax_berth_{{ i }}">
+            {% for b in ALL_BERTHS %}<option>{{ b }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+    {% endfor %}
+
+    <div class="form-grid-2 mt-16">
+      <div class="field">
+        <label>Contact Email</label>
+        <input type="email" name="contact_email" value="{{ user.email }}" required />
+      </div>
+      <div class="field">
+        <label>Contact Mobile</label>
+        <input type="tel" name="contact_phone" value="{{ user.phone or '9876543210' }}" required />
+      </div>
+    </div>
+
+    <div class="fare-breakdown mt-20">
+      <div class="small muted mb-8"><strong>Fare Summary ({{ pax_count }} passenger{% if pax_count > 1 %}s{% endif %})</strong></div>
+      <div class="fb-row"><span>Base Fare ({{ fare.distance_km }} km × {{ pax_count }})</span><span class="mono">{{ (fare.base_fare * pax_count)|inr }}</span></div>
+      <div class="fb-row"><span>Reservation &amp; Superfast Charges</span><span class="mono">{{ ((fare.reservation_charge + fare.superfast_charge) * pax_count)|inr }}</span></div>
+      <div class="fb-row"><span>GST ({{ fare.gst_percent }}%)</span><span class="mono">{{ (fare.gst_amount * pax_count)|inr }}</span></div>
+      <div class="fb-row total"><span>Total Payable</span><span class="mono">{{ grand_total|inr }}</span></div>
+    </div>
+
+    <div class="row-between mt-20">
+      <a href="/" class="btn btn-outline">Cancel</a>
+      <button type="submit" class="btn btn-success">Confirm Booking ({{ grand_total|inr }})</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

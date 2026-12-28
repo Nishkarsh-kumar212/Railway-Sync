@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}My Bookings | RailSync{% endblock %}
+{% block content %}
+<div class="container page-pad">
+  <div class="page-header">
+    <h1>My Bookings</h1>
+    <p class="muted">View your PNR numbers, inspect tickets, or cancel tickets with automatic refund calculation.</p>
+  </div>
+
+  {% if not user %}
+    <div class="empty-state">
+      <h3>Sign in to view your bookings</h3>
+      <p class="muted">Log in to manage your tickets and view refund history.</p>
+      <a href="/login?next=/bookings" class="btn btn-primary mt-12">Sign In / Register</a>
+    </div>
+  {% else %}
+    <div class="tabs-bar mb-16">
+      <a href="/bookings?status=ALL" class="tab-pill {% if status_filter == 'ALL' %}active{% endif %}">All Bookings</a>
+      <a href="/bookings?status=CONFIRMED" class="tab-pill {% if status_filter == 'CONFIRMED' %}active{% endif %}">Confirmed</a>
+      <a href="/bookings?status=PARTIAL" class="tab-pill {% if status_filter == 'PARTIAL' %}active{% endif %}">Partial</a>
+      <a href="/bookings?status=QUEUED" class="tab-pill {% if status_filter == 'QUEUED' %}active{% endif %}">RAC / Waitlist</a>
+      <a href="/bookings?status=CANCELLED" class="tab-pill {% if status_filter == 'CANCELLED' %}active{% endif %}">Cancelled</a>
+    </div>
+
+    {% if not bookings %}
+      <div class="empty-state">
+        <h3>No bookings found</h3>
+        <p class="muted">No reservations match this status filter yet.</p>
+        <a href="/" class="btn btn-primary mt-12">Search Trains</a>
+      </div>
+    {% else %}
+      <div class="stack-16">
+        {% for b in bookings %}
+          <div class="card">
+            <div class="row-between pb-12" style="border-bottom:1px solid #f1f5f9; padding-bottom:12px">
+              <div class="row-gap">
+                <span class="mono" style="font-weight:800; font-size:15px">PNR: {{ b.pnr }}</span>
+                <span class="badge badge-{{ b.status|lower }}">{{ b.status }}</span>
+                <span class="badge badge-neutral">{{ b.class_code }}</span>
+              </div>
+              <span class="muted small">Booked: {{ b.booked_at[:10] }}</span>
+            </div>
+
+            <div class="row-between mt-12">
+              <div>
+                <div style="font-size:16px; font-weight:700">{{ b.train.train_number }} · {{ b.train.name }}</div>
+                <div class="muted small mt-8">
+                  <strong>{{ b.from_station.code }}</strong> ({{ b.from_stop.departure_time if b.from_stop else '' }}) →
+                  <strong>{{ b.to_station.code }}</strong> ({{ b.to_stop.arrival_time if b.to_stop else '' }}) · {{ b.journey_date }}
+                </div>
+                <div class="muted small mt-8">
+                  Passengers:
+                  {% for p in b.passengers %}{{ p.passenger_name }} ({{ p.status }}){% if not loop.last %}, {% endif %}{% endfor %}
+                </div>
+              </div>
+              <div class="text-right">
+                <div class="mono" style="font-size:19px; font-weight:800">{{ b.total_fare|inr }}</div>
+                {% if b.refunded_amount > 0 %}
+                  <div class="small" style="color:var(--emerald); font-weight:700">Refunded: {{ b.refunded_amount|inr }}</div>
+                {% endif %}
+              </div>
+            </div>
+
+            <div class="row-between mt-16" style="padding-top:12px; border-top:1px solid #f1f5f9">
+              <span class="muted small">Payment Ref: <code>{{ b.payment_ref }}</code></span>
+              <div class="row-gap">
+                <a href="/pnr?pnr={{ b.pnr }}" class="btn btn-sm btn-outline">View Ticket</a>
+                {% if b.status != 'CANCELLED' %}
+                  <a href="/bookings/{{ b.pnr }}/cancel" class="btn btn-sm btn-danger-outline">Cancel / Refund</a>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

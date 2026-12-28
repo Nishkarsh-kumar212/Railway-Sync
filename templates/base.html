@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}RailSync — Railway Reservation Management System{% endblock %}</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="navbar no-print">
+    <div class="nav-inner">
+      <a href="/" class="brand">
+        <span class="brand-icon">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="3" width="16" height="15" rx="3"></rect>
+            <path d="M4 11h16M12 3v8M8 18l-2 3M16 18l2 3M9 21h6"></path>
+            <circle cx="8" cy="15" r="1"></circle><circle cx="16" cy="15" r="1"></circle>
+          </svg>
+        </span>
+        <span>Rail<span>Sync</span></span>
+      </a>
+
+      <nav class="nav-links">
+        <a href="/" class="nav-link {% if active == 'search' %}active{% endif %}">Book Tickets</a>
+        <a href="/pnr" class="nav-link {% if active == 'pnr' %}active{% endif %}">PNR Status</a>
+        <a href="/bookings" class="nav-link {% if active == 'bookings' %}active{% endif %}">My Bookings</a>
+        <a href="/refund-calculator" class="nav-link {% if active == 'refunds' %}active{% endif %}">Refund Calculator</a>
+        {% if user and user.role == 'admin' %}
+          <a href="/admin" class="nav-link admin {% if active == 'admin' %}active{% endif %}">Admin Panel</a>
+        {% endif %}
+        <a href="/docs" class="nav-link" target="_blank">API Docs</a>
+      </nav>
+
+      <div class="nav-auth">
+        {% if user %}
+          <span class="user-pill">
+            <span class="user-avatar">{{ user.full_name[0]|upper }}</span>
+            <span>{{ user.full_name.split(' ')[0] }}</span>
+            {% if user.role == 'admin' %}<span class="role-chip">Admin</span>{% endif %}
+          </span>
+          <form method="post" action="/logout" style="margin:0">
+            <button type="submit" class="btn btn-sm btn-ghost-light">Logout</button>
+          </form>
+        {% else %}
+          <a href="/login" class="btn btn-sm btn-ghost-light">Sign In</a>
+          <a href="/register" class="btn btn-sm btn-primary">Register</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main>
+    {% if flash_ok or flash_err %}
+      <div class="container no-print">
+        {% if flash_ok %}<div class="alert alert-ok">{{ flash_ok }}</div>{% endif %}
+        {% if flash_err %}<div class="alert alert-err">{{ flash_err }}</div>{% endif %}
+      </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer no-print">
+    <div class="container footer-inner">
+      <div><strong>RailSync</strong> · Python + FastAPI + MySQL + SQL + HTML/CSS</div>
+      <div class="muted">
+        Demo: Admin <code>admin@railsync.in</code> / <code>admin123</code> ·
+        Passenger <code>demo@railsync.in</code> / <code>demo123</code>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
