@@ -191,16 +191,22 @@ def api_stations(q: str = Query(default="")):
 
 @router.get("/trains/search")
 def api_search_trains(from_station: str = Query(alias="from"), to_station: str = Query(alias="to"), date: str = Query()):
-    if from_station.strip().upper() == to_station.strip().upper():
-        raise HTTPException(status_code=400, detail="Origin and destination stations cannot be the same.")
     try:
         logic.parse_date(date)
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid journey date format (use YYYY-MM-DD).")
 
     with db.get_cursor() as cur:
+        from_code = services.resolve_station_code(cur, from_station)
+        to_code = services.resolve_station_code(cur, to_station)
+        if not from_code:
+            raise HTTPException(status_code=404, detail=f"Origin station not found for '{from_station}'.")
+        if not to_code:
+            raise HTTPException(status_code=404, detail=f"Destination station not found for '{to_station}'.")
+        if from_code.upper() == to_code.upper():
+            raise HTTPException(status_code=400, detail="Origin and destination stations cannot be the same.")
         try:
-            return services.search_trains(cur, from_station.strip().upper(), to_station.strip().upper(), date)
+            return services.search_trains(cur, from_code.upper(), to_code.upper(), date)
         except ValueError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
 

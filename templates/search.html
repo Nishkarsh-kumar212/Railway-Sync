@@ -9,26 +9,20 @@
     <form class="search-card" method="get" action="/">
       <div class="search-grid">
         <div class="field">
-          <label for="fromSel">From Station</label>
-          <select id="fromSel" name="from" required>
-            {% for s in stations %}
-              <option value="{{ s.code }}" {% if s.code == from_code %}selected{% endif %}>
-                {{ s.code }} — {{ s.name }} ({{ s.city }})
-              </option>
-            {% endfor %}
-          </select>
+          <label for="fromInput">From Station (Type Name / City / Code)</label>
+          <input id="fromInput" type="text" name="from" list="stationsList" value="{{ from_station_label }}" placeholder="Type e.g. New Delhi or NDLS" required autocomplete="off" />
         </div>
 
         <div class="field">
-          <label for="toSel">To Station</label>
-          <select id="toSel" name="to" required>
-            {% for s in stations %}
-              <option value="{{ s.code }}" {% if s.code == to_code %}selected{% endif %}>
-                {{ s.code }} — {{ s.name }} ({{ s.city }})
-              </option>
-            {% endfor %}
-          </select>
+          <label for="toInput">To Station (Type Name / City / Code)</label>
+          <input id="toInput" type="text" name="to" list="stationsList" value="{{ to_station_label }}" placeholder="Type e.g. Mumbai or MMCT" required autocomplete="off" />
         </div>
+
+        <datalist id="stationsList">
+          {% for s in stations %}
+            <option value="{{ s.code }} — {{ s.name }} ({{ s.city }})">{{ s.state }}</option>
+          {% endfor %}
+        </datalist>
 
         <div class="field">
           <label for="dateInput">Journey Date</label>

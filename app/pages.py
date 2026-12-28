@@ -91,9 +91,18 @@ def page_home(
 
             results = None
             search_err = None
-            if from_code and to_code and from_code.upper() != to_code.upper():
+            resolved_from = services.resolve_station_code(cur, from_code) if from_code else None
+            resolved_to = services.resolve_station_code(cur, to_code) if to_code else None
+
+            if from_code and not resolved_from:
+                search_err = f"Could not find origin station matching '{from_code}'."
+            elif to_code and not resolved_to:
+                search_err = f"Could not find destination station matching '{to_code}'."
+            elif resolved_from and resolved_to and resolved_from.upper() == resolved_to.upper():
+                search_err = "Origin and destination stations cannot be the same."
+            elif resolved_from and resolved_to:
                 try:
-                    results = services.search_trains(cur, from_code.upper(), to_code.upper(), jdate)
+                    results = services.search_trains(cur, resolved_from.upper(), resolved_to.upper(), jdate)
                     trains = results["trains"]
                     if train_type != "ALL":
                         trains = [t for t in trains if t["train_type"] == train_type]
@@ -105,8 +114,11 @@ def page_home(
                     results["filtered_trains"] = trains
                 except ValueError as exc:
                     search_err = str(exc)
-            elif from_code.upper() == to_code.upper():
-                search_err = "Origin and destination stations cannot be the same."
+
+            display_from = (resolved_from or from_code).upper()
+            display_to = (resolved_to or to_code).upper()
+            from_station_label = next((f"{s['code']} — {s['name']} ({s['city']})" for s in stations if s["code"] == display_from), from_code)
+            to_station_label = next((f"{s['code']} — {s['name']} ({s['city']})" for s in stations if s["code"] == display_to), to_code)
 
             return templates.TemplateResponse(
                 request=request,
@@ -114,8 +126,10 @@ def page_home(
                 context=_ctx(
                     request, user, "search",
                     stations=stations,
-                    from_code=from_code.upper(),
-                    to_code=to_code.upper(),
+                    from_code=display_from,
+                    to_code=display_to,
+                    from_station_label=from_station_label,
+                    to_station_label=to_station_label,
                     journey_date=jdate,
                     sort=sort,
                     train_type=train_type,

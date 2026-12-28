@@ -147,6 +147,31 @@ def get_full_booking(cur, booking_row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def resolve_station_code(cur, raw_value: str) -> Optional[str]:
+    """Resolve user input (code, 'CODE — Name (City)', station name, or city) to a station code."""
+    text = (raw_value or "").strip()
+    if not text:
+        return None
+    # Handle datalist format: "NDLS — New Delhi (New Delhi)"
+    candidate = text.split("—", 1)[0].split("-", 1)[0].strip().upper()
+    cur.execute(queries.GET_STATION_BY_CODE, (candidate,))
+    row = cur.fetchone()
+    if row:
+        return row["code"]
+    # Exact full input as code
+    cur.execute(queries.GET_STATION_BY_CODE, (text.upper(),))
+    row = cur.fetchone()
+    if row:
+        return row["code"]
+    # Partial match on station name, city, or state
+    like = f"%{text.lower()}%"
+    cur.execute(queries.SEARCH_STATIONS, (like, like, like, like))
+    matches = cur.fetchall()
+    if matches:
+        return matches[0]["code"]
+    return None
+
+
 def search_trains(cur, from_code: str, to_code: str, journey_date_str: str) -> dict[str, Any]:
     cur.execute(queries.GET_STATION_BY_CODE, (from_code,))
     from_station = cur.fetchone()
