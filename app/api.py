@@ -283,6 +283,18 @@ def api_pnr_lookup(pnr: str):
     raise HTTPException(status_code=404, detail=f"No reservation found for PNR {pnr}.")
 
 
+@router.get("/live/train/{train_no}")
+def api_live_train_status(train_no: str, start_day: int = Query(default=1, ge=0, le=4)):
+    if not train_no.isdigit() or not (4 <= len(train_no) <= 6):
+        raise HTTPException(status_code=400, detail="Train number must be 4–6 digits.")
+    res = external.fetch_live_train_status(train_no, start_day)
+    if res.get("source") == "unconfigured":
+        raise HTTPException(status_code=503, detail=res["error"])
+    if res.get("source") != "live_irctc":
+        raise HTTPException(status_code=404, detail=res.get("error", "Live status unavailable."))
+    return res
+
+
 @router.get("/pnr/{pnr}/qr.svg")
 def api_pnr_qr(pnr: str):
     with db.get_cursor() as cur:

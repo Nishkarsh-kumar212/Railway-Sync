@@ -23,10 +23,11 @@ SESSION_COOKIE_NAME = os.getenv("SESSION_COOKIE_NAME", "railsync_session")
 SESSION_DURATION_HOURS = int(os.getenv("SESSION_DURATION_HOURS", "168"))  # 7 days
 AUTO_INIT_DB = os.getenv("AUTO_INIT_DB", "true").lower() in ("1", "true", "yes")
 
-# Optional: Live Indian Railways PNR lookup (RapidAPI)
+# Optional: Live Indian Railways API (RapidAPI — PNR & Live Train Status)
 LIVE_RAIL_API_KEY = os.getenv("LIVE_RAIL_API_KEY", "").strip()
 LIVE_RAIL_API_HOST = os.getenv("LIVE_RAIL_API_HOST", "irctc1.p.rapidapi.com").strip()
 LIVE_RAIL_PNR_URL = os.getenv("LIVE_RAIL_PNR_URL", "https://irctc1.p.rapidapi.com/api/v3/getPNRStatus").strip()
+LIVE_RAIL_STATUS_URL = os.getenv("LIVE_RAIL_STATUS_URL", "https://irctc1.p.rapidapi.com/api/v1/liveTrainStatus").strip()
 
 # Optional: SMTP email notifications (e-ticket & refund receipt)
 SMTP_HOST = os.getenv("SMTP_HOST", "").strip()

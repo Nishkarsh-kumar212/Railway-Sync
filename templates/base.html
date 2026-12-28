@@ -23,6 +23,7 @@
       <nav class="nav-links">
         <a href="/" class="nav-link {% if active == 'search' %}active{% endif %}">Book Tickets</a>
         <a href="/pnr" class="nav-link {% if active == 'pnr' %}active{% endif %}">PNR Status</a>
+        <a href="/live-status" class="nav-link {% if active == 'live' %}active{% endif %}">Live Status</a>
         <a href="/bookings" class="nav-link {% if active == 'bookings' %}active{% endif %}">My Bookings</a>
         <a href="/refund-calculator" class="nav-link {% if active == 'refunds' %}active{% endif %}">Refund Calculator</a>
         {% if user and user.role == 'admin' %}

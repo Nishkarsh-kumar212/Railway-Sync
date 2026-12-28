@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Live Train Running Status | RailSync{% endblock %}
+{% block content %}
+<div class="container page-pad">
+  <div class="page-header">
+    <h1>Live Train Running Status</h1>
+    <p class="muted">Real-time Indian Railways train location, delay, platform number, and ETA powered by RapidAPI.</p>
+  </div>
+
+  {% if not live_api_enabled %}
+    <div class="alert alert-info mb-16">
+      Live status requires <code>LIVE_RAIL_API_KEY</code> in your <code>.env</code> file or Vercel Environment Variables.
+    </div>
+  {% endif %}
+
+  <form class="card mb-24" method="get" action="/live-status" style="max-width:780px">
+    <div class="form-grid-3" style="grid-template-columns:1.6fr 1fr auto; align-items:end">
+      <div class="field">
+        <label for="trainNoInput">Train Number</label>
+        <input id="trainNoInput" type="text" name="train_no" value="{{ train_no }}" pattern="\d{4,6}" placeholder="e.g. 12952" required />
+      </div>
+      <div class="field">
+        <label for="startDaySel">Started</label>
+        <select id="startDaySel" name="start_day">
+          <option value="0" {% if start_day == 0 %}selected{% endif %}>Today</option>
+          <option value="1" {% if start_day == 1 %}selected{% endif %}>Yesterday (1 day ago)</option>
+          <option value="2" {% if start_day == 2 %}selected{% endif %}>2 days ago</option>
+          <option value="3" {% if start_day == 3 %}selected{% endif %}>3 days ago</option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary" style="height:44px">Track Live</button>
+    </div>
+
+    <div class="popular-routes">
+      <span class="muted small"><strong>Popular live trains:</strong></span>
+      <a class="route-chip" href="/live-status?train_no=12952&start_day=1">12952 Rajdhani</a>
+      <a class="route-chip" href="/live-status?train_no=12951&start_day=1">12951 Rajdhani</a>
+      <a class="route-chip" href="/live-status?train_no=12302&start_day=1">12302 Howrah Raj</a>
+      <a class="route-chip" href="/live-status?train_no=12622&start_day=1">12622 Tamil Nadu</a>
+      <a class="route-chip" href="/live-status?train_no=22436&start_day=0">22436 Vande Bharat</a>
+      <a class="route-chip" href="/live-status?train_no=12002&start_day=0">12002 Shatabdi</a>
+    </div>
+  </form>
+
+  {% if live_err %}
+    <div class="alert alert-err">{{ live_err }}</div>
+  {% endif %}
+
+  {% if live_data %}
+    <div class="ticket-card">
+      <div class="ticket-banner">
+        <div>
+          <div class="ticket-pnr-label">LIVE IRCTC STATUS · {{ live_data.status_as_of }}</div>
+          <div style="font-size:24px; font-weight:800">{{ live_data.train_number }} · {{ live_data.train_name }}</div>
+          <div class="small mt-8" style="color:#dbeafe">{{ live_data.from_name }} ({{ live_data.from_code }}) → {{ live_data.to_name }} ({{ live_data.to_code }}) · Started {{ live_data.train_start_date }}</div>
+        </div>
+        <div class="text-right">
+          {% if live_data.delay_minutes <= 5 %}
+            <span class="badge badge-confirmed" style="font-size:13px; padding:6px 14px">
+              {% if live_data.delay_minutes == 0 %}ON TIME{% else %}+{{ live_data.delay_minutes }} min{% endif %}
+            </span>
+          {% else %}
+            <span class="badge badge-wl" style="font-size:13px; padding:6px 14px">DELAYED {{ live_data.delay_minutes }} min</span>
+          {% endif %}
+          <div class="small mt-8" style="color:#dbeafe">PF {{ live_data.platform_number }} · {{ live_data.distance_from_source }} / {{ live_data.total_distance }} km</div>
+        </div>
+      </div>
+
+      <div class="ticket-body">
+        <div class="summary-banner mb-16">
+          <div>
+            <span class="muted small">CURRENT LOCATION</span>
+            <div style="font-size:20px; font-weight:800">{{ live_data.current_station_name }} ({{ live_data.current_station_code }})</div>
+          </div>
+          <div class="text-right mono small">
+            <div>ETA: <strong>{{ live_data.eta }}</strong> · ETD: <strong>{{ live_data.etd }}</strong></div>
+            <div class="muted">{{ live_data.progress_pct }}% journey completed</div>
+          </div>
+        </div>
+
+        <div class="refund-bar" style="height:12px; margin-bottom:20px">
+          <div class="refund-bar-get" style="width:{{ live_data.progress_pct }}%; background:var(--primary)"></div>
+        </div>
+
+        {% if live_data.previous_stations %}
+          <h3 class="card-title mb-8">Passed Stations ({{ live_data.previous_stations|length }})</h3>
+          <div class="table-wrap mb-24">
+            <table class="data-table">
+              <thead><tr><th>Station</th><th>Dist</th><th>Scheduled</th><th>Actual / ETA</th><th>Delay</th><th>PF</th></tr></thead>
+              <tbody>
+                {% for s in live_data.previous_stations %}
+                  <tr style="opacity:0.78">
+                    <td><strong>{{ s.station_name }}</strong> <span class="mono small muted">({{ s.station_code }})</span></td>
+                    <td class="mono small">{{ s.distance_from_source }} km</td>
+                    <td class="mono small">{{ s.sta }} / {{ s.std }}</td>
+                    <td class="mono small">{{ s.eta }} / {{ s.etd }}</td>
+                    <td>
+                      {% if s.arrival_delay > 5 %}
+                        <span class="badge badge-wl">+{{ s.arrival_delay }}m</span>
+                      {% else %}
+                        <span class="badge badge-confirmed">On Time</span>
+                      {% endif %}
+                    </td>
+                    <td class="mono small">{{ s.platform_number }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+
+        {% if live_data.upcoming_stations %}
+          <h3 class="card-title mb-8">Upcoming Stations ({{ live_data.upcoming_stations|length }})</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Station</th><th>Dist</th><th>Scheduled</th><th>Expected (ETA / ETD)</th><th>Delay</th><th>PF</th></tr></thead>
+              <tbody>
+                {% for s in live_data.upcoming_stations %}
+                  <tr>
+                    <td><strong>{{ s.station_name }}</strong> <span class="mono small muted">({{ s.station_code }})</span></td>
+                    <td class="mono small">{{ s.distance_from_source }} km</td>
+                    <td class="mono small">{{ s.sta }} / {{ s.std }}</td>
+                    <td class="mono small"><strong>{{ s.eta }} / {{ s.etd }}</strong></td>
+                    <td>
+                      {% if s.arrival_delay > 5 %}
+                        <span class="badge badge-rac">+{{ s.arrival_delay }}m</span>
+                      {% else %}
+                        <span class="badge badge-confirmed">On Time</span>
+                      {% endif %}
+                    </td>
+                    <td class="mono small">{{ s.platform_number }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

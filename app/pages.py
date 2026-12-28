@@ -398,6 +398,40 @@ def page_pnr(request: Request, pnr: str = Query(default="")):
         return _db_unavailable_page(request, exc)
 
 
+@router.get("/live-status", response_class=HTMLResponse)
+def page_live_status(request: Request, train_no: str = Query(default=""), start_day: int = Query(default=1, ge=0, le=4)):
+    user = None
+    try:
+        with db.get_cursor() as cur:
+            user = auth.get_current_user(cur, request)
+    except Exception:
+        pass
+    clean = train_no.strip()
+    live_data = None
+    live_err = None
+    if clean:
+        if not clean.isdigit() or not (4 <= len(clean) <= 6):
+            live_err = "Please enter a valid 4–6 digit Indian Railways train number (e.g., 12952)."
+        else:
+            res = external.fetch_live_train_status(clean, start_day)
+            if res.get("source") == "live_irctc":
+                live_data = res
+            else:
+                live_err = res.get("error", "Could not fetch live running status.")
+    return templates.TemplateResponse(
+        request=request,
+        name="live_status.html",
+        context=_ctx(
+            request, user, "live",
+            train_no=clean,
+            start_day=start_day,
+            live_data=live_data,
+            live_err=live_err,
+            live_api_enabled=external.is_live_api_configured(),
+        ),
+    )
+
+
 @router.get("/pnr/{pnr}/qr.svg")
 def page_pnr_qr(pnr: str):
     with db.get_cursor() as cur:
